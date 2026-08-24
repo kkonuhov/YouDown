@@ -9,7 +9,10 @@ REM Using env var avoids problems with & and other
 REM special characters in the YouTube URL.
 REM ==========================================
 
-setlocal enabledelayedexpansion
+REM Delayed expansion MUST be disabled: otherwise cmd strips '!' from
+REM expanded paths (e.g. z:\!install\...) and -File below fails to find
+REM handler.ps1. This also overrides a global registry setting.
+setlocal DisableDelayedExpansion
 
 REM Store the URL in a variable first (quoting protects special chars)
 set "YOUTUBE_URL=%~1"

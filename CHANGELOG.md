@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.2.4 (2026-08-24)
+
+- Исправлен запуск, если путь установки содержит `!` (например `z:\!install\YouDown`):
+  в `ytdlp-handler.bat` заменено `setlocal enabledelayedexpansion` на
+  `setlocal DisableDelayedExpansion` — при включённом delayed expansion cmd
+  вырезал `!` из раскрытого `%~dp0handler.ps1`, и PowerShell не находил файл
+
 ## 1.2.3 (2026-05-24)
 
 - Выделены общие наборы тестовых YouTube URL в shared-test-urls.js (C-extract-shared-urls)
