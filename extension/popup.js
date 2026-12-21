@@ -341,7 +341,7 @@ async function handleDownload() {
     link.click();
     link.remove();
 
-    setStatus(`✅ Запрос отправлен! Видео в: ${dir}`, 'success');
+    setStatus(`✅ Запрос отправлен! Видео в: ${dir}. Если окно загрузки не открылось — проверь установку`, 'success');
 
     reenableTimer = setTimeout(() => {
       $('downloadBtn').disabled = false;

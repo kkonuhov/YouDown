@@ -1,42 +1,41 @@
 @echo off
+chcp 65001 >nul
 REM ==========================================
-REM YouDown — yt-dlp handler for Windows
-REM Called by the browser via custom protocol ytdlp://
+REM YouDown — обработчик yt-dlp для Windows
+REM Вызывается браузером через протокол ytdlp://
 REM ==========================================
-REM This .bat sets the URL as an environment variable
-REM and delegates the actual work to handler.ps1.
-REM Using env var avoids problems with & and other
-REM special characters in the YouTube URL.
+REM Этот .bat кладёт URL в переменную окружения
+REM и передаёт работу handler.ps1. Так мы избегаем
+REM проблем с & и другими спецсимволами в ссылке.
 REM ==========================================
-
-REM Delayed expansion MUST be disabled: otherwise cmd strips '!' from
-REM expanded paths (e.g. z:\!install\...) and -File below fails to find
-REM handler.ps1. This also overrides a global registry setting.
+REM Отложенное раскрытие переменных ОБЯЗАТЕЛЬНО выключить:
+REM иначе cmd вырезает ! из путей (например z:\!install\YouDown)
+REM и -File не находит handler.ps1. Это перекрывает глобальную настройку реестра.
 setlocal DisableDelayedExpansion
 
-REM Store the URL in a variable first (quoting protects special chars)
+REM Сначала сохраняем URL в переменную (кавычки защищают спецсимволы)
 set "YOUTUBE_URL=%~1"
 
-REM Debug: uncomment next line to see the raw URL in a log
+REM Для отладки: раскомментируй следующую строку, чтобы видеть сырой URL в логе
 REM echo %DATE% %TIME% - %YOUTUBE_URL% >> "%TEMP%\youdown-debug.log"
 
-REM Check that we got something
+REM Проверяем, что URL пришёл
 if not defined YOUTUBE_URL (
-    echo YouDown: no URL received from browser.
+    echo YouDown: браузер не передал ссылку.
     echo.
-    echo Make sure the custom protocol ytdlp:// is registered.
-    echo Run register-protocol.reg to fix this.
+    echo Убедись, что протокол ytdlp:// зарегистрирован.
+    echo Запусти register-protocol.bat, чтобы исправить.
     echo.
     pause
     exit /b 1
 )
 
-REM Launch the PowerShell handler
+REM Запускаем обработчик PowerShell
 powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0handler.ps1"
 
-REM If PowerShell exited with error, pause so user can see
+REM Если PowerShell завершился с ошибкой — задерживаем окно, чтобы её увидеть
 if errorlevel 1 (
     echo.
-    echo YouDown finished with errors (code: %ERRORLEVEL%^).
+    echo YouDown завершился с ошибкой (код: %ERRORLEVEL%^).
     pause
 )

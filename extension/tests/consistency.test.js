@@ -430,3 +430,66 @@ describe('Рефакторинг: вынос Find-yt-dlp и Find-ffmpeg', () => 
     );
   });
 });
+
+/**
+ * Установка: регистрация протокола и самопроверка (issue #4).
+ * Структурные проверки .bat-файлов — поведенческие тесты требуют Windows.
+ */
+describe('Регистрация протокола и проверка установки', () => {
+  const registerBat = readFile('windows/register-protocol.bat');
+  const checkBat = readFile('windows/check-install.bat');
+
+  it('register-protocol.bat берёт путь к обработчику из своей папки', () => {
+    assert.ok(
+      registerBat.includes('%~dp0ytdlp-handler.bat'),
+      'путь должен вычисляться через %~dp0, а не быть захардкожен'
+    );
+  });
+
+  it('register-protocol.bat пишет в HKCU и не требует прав администратора', () => {
+    assert.ok(
+      registerBat.includes('"HKCU\\Software\\Classes\\ytdlp"'),
+      'запись должна идти в HKCU\\Software\\Classes\\ytdlp'
+    );
+    assert.ok(!registerBat.includes('HKLM'), 'не должно быть записи в HKLM');
+  });
+
+  it('register-protocol.bat регистрирует команду с аргументом %1', () => {
+    assert.ok(
+      registerBat.includes('"HKCU\\Software\\Classes\\ytdlp\\shell\\open\\command"') &&
+      registerBat.includes('%%1'),
+      'команда должна содержать путь к .bat и аргумент %1'
+    );
+  });
+
+  it('check-install.bat проверяет реестр, файлы и утилиты', () => {
+    assert.ok(checkBat.includes('reg query'), 'должен проверять реестр');
+    assert.ok(checkBat.includes('find-yt-dlp.ps1'), 'должен проверять файлы обработчика');
+    assert.ok(checkBat.includes('where yt-dlp'), 'должен проверять yt-dlp');
+    assert.ok(checkBat.includes('where ffmpeg'), 'должен проверять ffmpeg');
+  });
+
+  it('check-install.bat сравнивает путь из реестра с папкой скрипта', () => {
+    assert.ok(
+      checkBat.includes('%~dp0ytdlp-handler.bat') && checkBat.includes('find /i'),
+      'должен сверять записанный в реестре путь с локальным обработчиком'
+    );
+  });
+
+  it('register-protocol.reg удалён и не должен вернуться', () => {
+    const regPath = path.resolve(__dirname, '..', '..', 'windows', 'register-protocol.reg');
+    assert.ok(
+      !fs.existsSync(regPath),
+      'register-protocol.reg удалён: используй register-protocol.bat'
+    );
+  });
+
+  it('ytdlp-handler.bat ссылается на register-protocol.bat', () => {
+    const handlerBat = readFile('windows/ytdlp-handler.bat');
+    assert.ok(
+      handlerBat.includes('register-protocol.bat'),
+      'сообщение об ошибке должно ссылаться на register-protocol.bat'
+    );
+    assert.ok(!handlerBat.includes('register-protocol.reg'));
+  });
+});

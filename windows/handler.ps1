@@ -138,7 +138,7 @@ if (-not (Test-Path $outputDir)) { New-Item -ItemType Directory $outputDir | Out
 
 Write-Host ""
 Write-Host "============================================"
-Write-Host "  YouDown handler v1.2.7"
+Write-Host "  YouDown handler v1.2.8"
 Write-Host "============================================"
 Write-Host "  Video: $videoUrl"
 Write-Host "  Format: $format"

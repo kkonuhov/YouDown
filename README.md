@@ -76,9 +76,10 @@ YouDown/
 │   │   └── consistency.test.js
 │   └── icons/
 ├── windows/               ← обработчик для Windows
-│   ├── handler.ps1        ← запускает yt-dlp
+│   ├── handler.ps1           ← запускает yt-dlp
 │   ├── ytdlp-handler.bat
-│   └── register-protocol.reg
+│   ├── register-protocol.bat ← регистрация протокола
+│   └── check-install.bat     ← проверка установки
 ├── docs/                  ← документация и трекинг задач
 ├── package.json           ← тесты и скрипты
 ├── AGENTS.md              ← описание для агентов

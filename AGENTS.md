@@ -12,7 +12,7 @@ YouDown/
 │   ├── popup.html             ← окошко с выбором качества
 │   ├── popup.js               ← логика UI, события
 │   ├── url-utils.js           ← isYouTubeUrl() — dual-mode (global + CommonJS)
-│   ├── manifest.json          ← MV3, activeTab + storage, CSP (style-src 'unsafe-inline')
+│   ├── manifest.json          ← MV3, activeTab + storage + scripting, CSP (style-src 'unsafe-inline')
 │   ├── tests/                 ← unit-тесты (node:test)
 │   │   ├── shared-test-urls.js     ← общие наборы URL (dual-mode)
 │   │   ├── shared-test-urls.test.js← тесты целостности наборов
@@ -25,7 +25,8 @@ YouDown/
 │   ├── find-yt-dlp.ps1        ← Поиск yt-dlp: PATH, winget, Chocolatey, Scoop, pip и типовые пути
 │   ├── find-ffmpeg.ps1        ← Поиск ffmpeg: PATH, winget, рядом с yt-dlp, пакетные менеджеры
 │   ├── ytdlp-handler.bat      ← входная точка (вызывается браузером)
-│   ├── register-protocol.reg  ← регистрация протокола ytdlp://
+│   ├── register-protocol.bat  ← регистрация протокола: путь берётся из своей папки, без прав администратора
+│   ├── check-install.bat      ← проверка реестра, файлов, yt-dlp и ffmpeg
 │   └── tests/                 ← Pester-тесты для handler.ps1
 ├── docs/                      ← документация и трекинг задач
 │   ├── PERF_AUDIT.md          ← отчёт по производительности
@@ -48,10 +49,12 @@ YouDown/
 | `extension/url-utils.js` | `isYouTubeUrl(url)` — проверяет, является ли URL видео на YouTube |
 | `extension/tests/shared-test-urls.js` | Общие наборы YouTube URL (30 valid + 40 invalid), dual-mode |
 | `extension/tests/url-validation.test.js` | 70 тестов для isYouTubeUrl (из shared) |
-| `extension/tests/consistency.test.js` | 12 тестов консистентности JS↔PS1 + регрессия |
+| `extension/tests/consistency.test.js` | 32 теста консистентности JS↔PS1, регрессия и структурные проверки .bat |
 | `windows/handler.ps1` | PowerShell-скрипт: получает URL, парсит параметры, запускает yt-dlp. Использует dot-source функций из find-*.ps1 |
 | `windows/find-yt-dlp.ps1` | Поиск yt-dlp в системе (PATH, winget, Chocolatey, Scoop, pip, типовые пути) |
 | `windows/find-ffmpeg.ps1` | Поиск ffmpeg в системе (PATH, winget, рядом с yt-dlp, пакетные менеджеры) |
+| `windows/register-protocol.bat` | Регистрация `ytdlp://`: путь к обработчику берётся через `%~dp0`, запись в HKCU без прав администратора |
+| `windows/check-install.bat` | Диагностика установки: сверка пути из реестра с папкой скрипта, наличие файлов, yt-dlp и ffmpeg |
 | `windows/tests/handler.Tests.ps1` | Pester-тесты для handler.ps1 (проверка схемы ytdlp://) |
 
 ## Тесты
@@ -65,7 +68,7 @@ node --test extension/tests/*.test.js
 
 - Node.js-тесты используют встроенный `node:test` + `node:assert` (zero зависимостей)
 - Node.js >= 18
-- 175 тестов: 70 URL-валидации + 25 консистентности JS↔PS1 + 76 UI + 3 целостности наборов + 1 структурный регрессии
+- 183 теста: 70 URL-валидации + 32 консистентности JS↔PS1 + 77 UI + 3 целостности наборов + 1 структурный регрессии
 
 **Pester-тесты (Windows):**
 ```powershell
