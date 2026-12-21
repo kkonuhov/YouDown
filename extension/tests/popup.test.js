@@ -226,6 +226,36 @@ describe('popup.js', () => {
       await popup.loadSettings();
       assert.ok(storageGetCalled, 'storage.local.get должен быть вызван');
     });
+
+    it('восстанавливает сохранённое качество из storage', async () => {
+      chromeStorageGetResult = {
+        quality: 'bestvideo[height<=720]+bestaudio/best[height<=720]',
+      };
+      await popup.loadSettings();
+      assert.strictEqual(
+        domElements.quality.value,
+        'bestvideo[height<=720]+bestaudio/best[height<=720]',
+      );
+    });
+
+    it('оставляет качество по умолчанию если в storage нет значения', async () => {
+      chromeStorageGetResult = {};
+      await popup.loadSettings();
+      assert.strictEqual(domElements.quality.value, 'bestvideo+bestaudio/best');
+    });
+
+    it('игнорирует некорректное качество из storage', async () => {
+      chromeStorageGetResult = { quality: 'bogus-format' };
+      await popup.loadSettings();
+      assert.strictEqual(domElements.quality.value, 'bestvideo+bestaudio/best');
+    });
+
+    it('не падает когда #quality отсутствует', async () => {
+      chromeStorageGetResult = { quality: 'bestaudio/best' };
+      delete domElements.quality;
+      await popup.loadSettings(); // не должно бросить исключение
+      assert.ok(true);
+    });
   });
 
   // ──────────────────────────────────────────────
@@ -291,6 +321,59 @@ describe('popup.js', () => {
         url.searchParams.get('dir'),
         '%USERPROFILE%\\Downloads\\YouDown',
       );
+    });
+  });
+
+  // ──────────────────────────────────────────────
+  // saveQuality
+  // ──────────────────────────────────────────────
+
+  describe('saveQuality', () => {
+    it('сохраняет выбранное качество в storage', async () => {
+      domElements.quality.value = 'bestvideo[height<=1080]+bestaudio/best[height<=1080]';
+      await popup.saveQuality();
+      assert.deepStrictEqual(chromeStorageSetArgs, {
+        quality: 'bestvideo[height<=1080]+bestaudio/best[height<=1080]',
+      });
+    });
+
+    it('сохраняет качество по умолчанию', async () => {
+      await popup.saveQuality();
+      assert.deepStrictEqual(chromeStorageSetArgs, { quality: 'bestvideo+bestaudio/best' });
+    });
+
+    it('не сохраняет некорректное значение', async () => {
+      domElements.quality.value = 'bogus-format';
+      await popup.saveQuality();
+      assert.strictEqual(chromeStorageSetArgs, null);
+    });
+
+    it('не падает когда #quality отсутствует', async () => {
+      delete domElements.quality;
+      await popup.saveQuality(); // не должно бросить исключение
+      assert.strictEqual(chromeStorageSetArgs, null);
+    });
+
+    it('не падает при ошибке storage.set', async () => {
+      global.chrome.storage.local.set = async () => { throw new Error('fail'); };
+      await popup.saveQuality(); // не должно бросить исключение
+      assert.ok(true);
+    });
+  });
+
+  // ──────────────────────────────────────────────
+  // isValidQuality
+  // ──────────────────────────────────────────────
+
+  describe('isValidQuality', () => {
+    it('принимает известные форматы', () => {
+      assert.strictEqual(popup.isValidQuality('bestaudio/best'), true);
+      assert.strictEqual(popup.isValidQuality('bestvideo+bestaudio/best'), true);
+    });
+
+    it('отвергает неизвестные и пустые значения', () => {
+      assert.strictEqual(popup.isValidQuality('bogus-format'), false);
+      assert.strictEqual(popup.isValidQuality(''), false);
     });
   });
 
