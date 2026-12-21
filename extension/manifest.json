@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "YouDown — скачать с YouTube",
-  "version": "1.2.5",
+  "version": "1.2.6",
   "description": "Скачивание видео с YouTube через yt-dlp (Windows)",
   "icons": {
     "16": "icons/icon16.png",
@@ -10,7 +10,8 @@
   },
   "permissions": [
     "activeTab",
-    "storage"
+    "storage",
+    "scripting"
   ],
   "content_security_policy": {
     "extension_pages": "default-src 'self'; style-src 'self' 'unsafe-inline'"

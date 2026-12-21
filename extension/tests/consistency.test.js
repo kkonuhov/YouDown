@@ -160,6 +160,53 @@ describe('Консистентность списка форматов (JS / PS1
 });
 
 /**
+ * Консистентность параметра плейлиста (issue #5).
+ * popup.js передаёт pl=1 только при включённой галочке,
+ * handler.ps1 читает тот же параметр и выбирает --yes-playlist / --no-playlist.
+ */
+describe('Консистентность параметра плейлиста (JS / PS1)', () => {
+  const jsContent = readFile('extension/popup.js');
+  const psContent = readFile('windows/handler.ps1');
+
+  it('JS и PS1 используют один и тот же параметр', () => {
+    const jsParam = jsContent.match(/params\.append\('([a-z]+)', '1'\)/);
+    const psRead = psContent.match(/\$playlist\s*=\s*\$params\['([a-z]+)'\]/);
+    assert.ok(jsParam, 'popup.js должен передавать параметр плейлиста');
+    assert.ok(psRead, 'handler.ps1 должен читать параметр плейлиста');
+    assert.strictEqual(jsParam[1], psRead[1]);
+    assert.ok(
+      /\$playlist\s*-eq\s*'1'/.test(psContent),
+      "handler.ps1 должен проверять $playlist -eq '1'"
+    );
+  });
+
+  it('popup.js передаёт pl только при включённом чекбоксе', () => {
+    assert.ok(
+      /\$\('playlist'\)\?\.checked === true/.test(jsContent),
+      "popup.js должен проверять $('playlist')?.checked === true"
+    );
+  });
+
+  it('handler.ps1 по умолчанию добавляет --no-playlist', () => {
+    assert.ok(
+      /else\s*\{[\s\S]*?'--no-playlist'/.test(psContent),
+      'ветка else должна добавлять --no-playlist'
+    );
+  });
+
+  it('handler.ps1 добавляет --yes-playlist только для pl=1', () => {
+    assert.ok(
+      /\$playlistMode\s*=\s*\(\$playlist\s*-eq\s*'1'\)/.test(psContent),
+      "должно быть $playlistMode = ($playlist -eq '1')"
+    );
+    assert.ok(
+      /if\s*\(\$playlistMode\)\s*\{[\s\S]*?'--yes-playlist'/.test(psContent),
+      'ветка if ($playlistMode) должна добавлять --yes-playlist'
+    );
+  });
+});
+
+/**
  * Структурная проверка форматов в handler.ps1.
  *
  * ВАЖНО: Это структурные тесты — они проверяют наличие паттернов

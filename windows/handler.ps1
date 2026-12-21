@@ -50,6 +50,9 @@ $params = [System.Web.HttpUtility]::ParseQueryString($queryString)
 
 $videoUrl = $params['url']
 $format   = $params['f']
+# pl=1 приходит от галочки «Скачать весь плейлист» в popup.
+# Без неё качаем только текущее видео — иначе yt-dlp по &list=... тянет весь плейлист.
+$playlist = $params['pl']
 
 # If url not found - try fallback parsing
 if (-not $videoUrl) {
@@ -59,6 +62,7 @@ if (-not $videoUrl) {
     $params2 = [System.Web.HttpUtility]::ParseQueryString($decoded)
     $videoUrl = $params2['url']
     $format   = $params2['f']
+    $playlist = $params2['pl']
 }
 
 if (-not $videoUrl) {
@@ -113,6 +117,10 @@ if ($format -and $format -notin $allowedFormats) {
     $format = 'bestvideo+bestaudio/best'
 }
 
+# Строгая проверка: только '1' включает закачку плейлиста.
+# Любое другое/отсутствующее значение — только текущее видео.
+$playlistMode = ($playlist -eq '1')
+
 # Determine output directory from params or default
 $customDir = $params['dir']
 if ($customDir) {
@@ -125,10 +133,11 @@ if (-not (Test-Path $outputDir)) { New-Item -ItemType Directory $outputDir | Out
 
 Write-Host ""
 Write-Host "============================================"
-Write-Host "  YouDown"
+Write-Host "  YouDown handler v1.2.6"
 Write-Host "============================================"
 Write-Host "  Video: $videoUrl"
 Write-Host "  Format: $format"
+Write-Host "  Playlist: $(if ($playlistMode) { 'весь плейлист' } else { 'только текущее видео' })"
 Write-Host "  Output: $outputDir"
 Write-Host "============================================"
 Write-Host ""
@@ -194,6 +203,14 @@ $ytArgs = @(
     "--console-title",
     "--progress"
 )
+
+if ($playlistMode) {
+    # Явный opt-in с галочки — качаем весь плейлист
+    $ytArgs += '--yes-playlist'
+} else {
+    # По умолчанию — только текущее видео, даже если в URL есть &list=...
+    $ytArgs += '--no-playlist'
+}
 
 if ($ffmpegPath) {
     Write-Host "  ffmpeg found: $ffmpegPath"

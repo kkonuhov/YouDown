@@ -23,6 +23,9 @@ const domElements = {};
 let chromeTabsQueryResult = null;
 let chromeStorageGetResult = null;
 let chromeStorageSetArgs = null;
+let scriptingResult = null;
+let scriptingShouldThrow = false;
+let scriptingLastArgs = null;
 
 // Spy-переменные для таймеров
 let setTimeoutCalls = [];
@@ -54,6 +57,9 @@ function resetMocks() {
     set innerHTML(val) { qualityOptions.length = 0; },
     appendChild(el) { qualityOptions.push(el); },
   };
+  domElements.playlist = { checked: false };
+  domElements.playlistRow = { hidden: false };
+  domElements.playlistLabel = { textContent: 'Скачать весь плейлист' };
 
   // Chrome tabs — по умолчанию валидная YouTube-вкладка
   chromeTabsQueryResult = [
@@ -63,6 +69,9 @@ function resetMocks() {
   // Chrome storage — по умолчанию пусто
   chromeStorageGetResult = {};
   chromeStorageSetArgs = null;
+  scriptingResult = [{ result: { name: '', source: '', hasInitialData: false } }];
+  scriptingShouldThrow = false;
+  scriptingLastArgs = null;
 
   // Таймеры
   setTimeoutCalls = [];
@@ -82,6 +91,13 @@ function resetMocks() {
       local: {
         get: async () => chromeStorageGetResult,
         set: async (args) => { chromeStorageSetArgs = args; },
+      },
+    },
+    scripting: {
+      executeScript: async (args) => {
+        scriptingLastArgs = args;
+        if (scriptingShouldThrow) throw new Error('Script error');
+        return scriptingResult;
       },
     },
   };
@@ -378,6 +394,60 @@ describe('popup.js', () => {
   });
 
   // ──────────────────────────────────────────────
+  // getPlaylistId / getPlaylistName
+  // ──────────────────────────────────────────────
+
+  describe('getPlaylistId', () => {
+    it('возвращает ID плейлиста из URL видео', () => {
+      assert.strictEqual(
+        popup.getPlaylistId('https://youtube.com/watch?v=abc&list=PL123'),
+        'PL123',
+      );
+    });
+
+    it('возвращает "" если плейлиста нет', () => {
+      assert.strictEqual(popup.getPlaylistId('https://youtube.com/watch?v=abc'), '');
+      assert.strictEqual(popup.getPlaylistId('https://youtu.be/abc'), '');
+    });
+
+    it('возвращает "" для битого URL', () => {
+      assert.strictEqual(popup.getPlaylistId('nope'), '');
+    });
+  });
+
+  describe('getPlaylistName', () => {
+    it('возвращает название из scripting.executeScript', async () => {
+      scriptingResult = [{
+        result: { name: 'Мой плейлист', source: 'ytInitialData', hasInitialData: true },
+      }];
+      assert.strictEqual(await popup.getPlaylistName(1, 'PL123'), 'Мой плейлист');
+    });
+
+    it('передаёт в страницу ID плейлиста и селекторы, работает в MAIN world', async () => {
+      await popup.getPlaylistName(1, 'PL123');
+      assert.strictEqual(scriptingLastArgs.target.tabId, 1);
+      assert.strictEqual(scriptingLastArgs.world, 'MAIN');
+      assert.strictEqual(scriptingLastArgs.args[0], 'PL123');
+      assert.ok(Array.isArray(scriptingLastArgs.args[1]));
+      assert.ok(scriptingLastArgs.args[1].length > 0);
+    });
+
+    it('возвращает "" при пустом результате', async () => {
+      assert.strictEqual(await popup.getPlaylistName(1, 'PL123'), '');
+    });
+
+    it('возвращает "" при ошибке scripting', async () => {
+      scriptingShouldThrow = true;
+      assert.strictEqual(await popup.getPlaylistName(1, 'PL123'), '');
+    });
+
+    it('возвращает "" если scripting API недоступен', async () => {
+      delete global.chrome.scripting;
+      assert.strictEqual(await popup.getPlaylistName(1, 'PL123'), '');
+    });
+  });
+
+  // ──────────────────────────────────────────────
   // populateQualityOptions
   // ──────────────────────────────────────────────
 
@@ -458,6 +528,48 @@ describe('popup.js', () => {
       assert.strictEqual(url.searchParams.get('url'), 'https://youtube.com/watch?v=test');
       assert.strictEqual(url.searchParams.get('f'), 'bestvideo+bestaudio/best');
       assert.strictEqual(url.searchParams.get('dir'), 'C:\\Downloads\\YouDown');
+    });
+
+    it('по умолчанию НЕ передаёт pl — качается только текущее видео', async () => {
+      await popup.init();
+      await popup.handleDownload();
+
+      const url = new URL(createdLink.href);
+      assert.strictEqual(url.searchParams.has('pl'), false);
+    });
+
+    it('передаёт pl=1 если включено «Скачать весь плейлист»', async () => {
+      chromeTabsQueryResult = [
+        {
+          id: 1,
+          url: 'https://youtube.com/watch?v=test&list=PLabc123',
+          title: 'Test Video - YouTube',
+        },
+      ];
+      await popup.init();
+      domElements.playlist.checked = true;
+      await popup.handleDownload();
+
+      const url = new URL(createdLink.href);
+      assert.strictEqual(url.searchParams.get('pl'), '1');
+    });
+
+    it('не передаёт pl без &list=... даже если чекбокс включён', async () => {
+      await popup.init();
+      domElements.playlist.checked = true;
+      await popup.handleDownload();
+
+      const url = new URL(createdLink.href);
+      assert.strictEqual(url.searchParams.has('pl'), false);
+    });
+
+    it('не падает когда #playlist отсутствует в DOM', async () => {
+      await popup.init();
+      delete domElements.playlist;
+      await popup.handleDownload(); // не должно бросить исключение
+
+      const url = new URL(createdLink.href);
+      assert.strictEqual(url.searchParams.has('pl'), false);
     });
 
     it('блокирует кнопку и устанавливает таймер разблокировки', async () => {
@@ -619,6 +731,41 @@ describe('popup.js', () => {
       );
       assert.strictEqual(domElements.status.className, 'status error');
       assert.strictEqual(qualityOptions.length, 0);
+    });
+
+    // ── Блок плейлиста ──
+
+    it('показывает блок плейлиста и пишет его название в подпись чекбокса', async () => {
+      chromeTabsQueryResult = [
+        { id: 1, url: 'https://youtube.com/watch?v=test&list=PLabc', title: 'Test - YouTube' },
+      ];
+      scriptingResult = [{ result: { name: 'Мой плейлист', source: 'ytInitialData' } }];
+      await popup.init();
+
+      assert.strictEqual(domElements.playlistRow.hidden, false);
+      assert.strictEqual(
+        domElements.playlistLabel.textContent,
+        'Скачать весь плейлист "Мой плейлист"',
+      );
+    });
+
+    it('скрывает блок плейлиста если в URL нет &list=', async () => {
+      await popup.init();
+      assert.strictEqual(domElements.playlistRow.hidden, true);
+    });
+
+    it('сбрасывает чекбокс плейлиста при инициализации', async () => {
+      domElements.playlist.checked = true;
+      await popup.init();
+      assert.strictEqual(domElements.playlist.checked, false);
+    });
+
+    it('оставляет подпись без названия если оно не прочитано', async () => {
+      chromeTabsQueryResult = [
+        { id: 1, url: 'https://youtube.com/watch?v=test&list=PLabc', title: 'Test - YouTube' },
+      ];
+      await popup.init();
+      assert.strictEqual(domElements.playlistLabel.textContent, 'Скачать весь плейлист');
     });
   });
 });
