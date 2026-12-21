@@ -28,12 +28,6 @@ YouDown/
 │   ├── register-protocol.bat  ← регистрация протокола: путь берётся из своей папки, без прав администратора
 │   ├── check-install.bat      ← проверка реестра, файлов, yt-dlp и ffmpeg
 │   └── tests/                 ← Pester-тесты для handler.ps1
-├── docs/                      ← документация и трекинг задач
-│   ├── PERF_AUDIT.md          ← отчёт по производительности
-│   └── tasks/                 ← трекинг задач
-│       ├── B-add-license/
-│       ├── D-remove-python-search/
-│       └── project-audit/
 ├── package.json               ← тесты и скрипты (node:test)
 ├── AGENTS.md                  ← описание для агентов
 ├── CHANGELOG.md               ← история изменений
@@ -104,4 +98,5 @@ if (typeof module !== 'undefined' && module.exports) {
 - **Не менять поведение regex без задачи** — расширение форматов URL (youtu.be, m.youtube.com, embed) вынесено в задачу C-expand-url-formats
 - **Тесты пишутся через `node:test`** — никаких внешних test runner-ов
 - **Комментарии на русском** — проект российский
-- **После изменений** запускать `npm test`, обновлять документацию
+- **Релизы и теги:** версия в `manifest.json` и заголовок в `CHANGELOG.md` всегда совпадают. После мержа PR, который меняет версию, создай аннотированный тег `vX.Y.Z` **на коммите мерджа в `main`** (`git tag -a v1.2.9 -m "Release v1.2.9"`), затем запушь теги (`git push origin --tags`). Не ставь тег на коммит feature-ветки. GitHub Release по тегу — по необходимости.
+- **После изменений** запускать `npm test` и обновлять документацию; `AGENTS.md` править, если изменилась структура проекта или число тестов
