@@ -85,6 +85,17 @@
       accent-color: #ff4444;
       cursor: pointer;
     }
+    .mp4-row {
+      margin: -6px 0 12px;
+    }
+    .mp4-row .checkbox-label {
+      margin: 0 0 4px;
+    }
+    .field-hint {
+      color: #777;
+      font-size: 11px;
+      line-height: 1.4;
+    }
     .playlist-label {
       flex: 1;
       min-width: 0;
@@ -145,6 +156,13 @@
 
   <label for="quality">Качество</label>
   <select id="quality"></select>
+
+  <div class="mp4-row">
+    <label class="checkbox-label" for="preferMp4">
+      <input type="checkbox" id="preferMp4" autocomplete="off"> Сохранять в MP4
+    </label>
+    <div class="field-hint">Файл откроется почти в любом плеере, но качество может быть чуть ниже. На MP3 не влияет.</div>
+  </div>
 
   <div class="playlist-row" id="playlistRow" hidden>
     <label class="checkbox-label" for="playlist">

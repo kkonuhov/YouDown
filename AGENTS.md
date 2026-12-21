@@ -44,7 +44,7 @@ YouDown/
 
 | Файл | Назначение |
 |---|---|
-| `extension/popup.js` | Вся логика расширения: получение вкладки, валидация URL, отправка протокола, сохранение/восстановление качества и папки через `chrome.storage.local`, opt-in закачки плейлиста (`pl=1`) |
+| `extension/popup.js` | Вся логика расширения: получение вкладки, валидация URL, отправка протокола, сохранение/восстановление качества, папки и настройки MP4 через `chrome.storage.local`, opt-in закачки плейлиста (`pl=1`) |
 | `extension/url-utils.js` | `isYouTubeUrl(url)` — проверяет, является ли URL видео на YouTube |
 | `extension/tests/shared-test-urls.js` | Общие наборы YouTube URL (30 valid + 40 invalid), dual-mode |
 | `extension/tests/url-validation.test.js` | 70 тестов для isYouTubeUrl (из shared) |
@@ -65,7 +65,7 @@ node --test extension/tests/*.test.js
 
 - Node.js-тесты используют встроенный `node:test` + `node:assert` (zero зависимостей)
 - Node.js >= 18
-- 164 теста: 70 URL-валидации + 24 консистентности JS↔PS1 + 66 UI + 3 целостности наборов + 1 структурный регрессии
+- 175 тестов: 70 URL-валидации + 25 консистентности JS↔PS1 + 76 UI + 3 целостности наборов + 1 структурный регрессии
 
 **Pester-тесты (Windows):**
 ```powershell

@@ -12,6 +12,16 @@ const QUALITY_LABELS = {
   'bestaudio/best': '🎵 Только аудио (MP3)',
 };
 
+// MP4-совместимые варианты форматов (H.264 + AAC): работают в большинстве плееров,
+// но качество может быть ниже, чем у VP9/AV1 из «Наилучшего видео»
+const MP4_FORMATS = {
+  'bestvideo+bestaudio/best': 'bestvideo[ext=mp4]+bestaudio[ext=m4a]/best[ext=mp4]',
+  'bestvideo[height<=1080]+bestaudio/best[height<=1080]': 'bestvideo[height<=1080][ext=mp4]+bestaudio[ext=m4a]/best[height<=1080][ext=mp4]',
+  'bestvideo[height<=720]+bestaudio/best[height<=720]': 'bestvideo[height<=720][ext=mp4]+bestaudio[ext=m4a]/best[height<=720][ext=mp4]',
+  'bestvideo[height<=480]+bestaudio/best[height<=480]': 'bestvideo[height<=480][ext=mp4]+bestaudio[ext=m4a]/best[height<=480][ext=mp4]',
+  'bestvideo[height<=360]+bestaudio/best[height<=360]': 'bestvideo[height<=360][ext=mp4]+bestaudio[ext=m4a]/best[height<=360][ext=mp4]',
+};
+
 const DEFAULT_DIR = '%USERPROFILE%\\Downloads\\YouDown';
 
 const $ = id => document.getElementById(id);
@@ -115,6 +125,7 @@ async function getPlaylistName(tabId, playlistId) {
 
 let currentTabUrl = '';
 let customDir = '';
+let preferMp4 = false;
 let reenableTimer = null;
 
 // ──────────────────────────────────────────────
@@ -162,7 +173,7 @@ function setStatus(text, type) {
 async function loadSettings() {
   let result = {};
   try {
-    result = await chrome.storage.local.get(['outputDir', 'quality']);
+    result = await chrome.storage.local.get(['outputDir', 'quality', 'preferMp4']);
     customDir = result.outputDir || '';
     const el = $('outputDir');
     if (el) el.value = customDir || DEFAULT_DIR;
@@ -175,6 +186,25 @@ async function loadSettings() {
   const select = $('quality');
   if (select && result && isValidQuality(result.quality)) {
     select.value = result.quality;
+  }
+
+  // Настройка MP4 запоминается и не сбрасывается при следующем открытии
+  preferMp4 = !!(result && result.preferMp4 === true);
+  const mp4El = $('preferMp4');
+  if (mp4El) mp4El.checked = preferMp4;
+}
+
+// ──────────────────────────────────────────────
+// Сохранить настройку MP4
+// ──────────────────────────────────────────────
+async function savePreferMp4() {
+  const mp4El = $('preferMp4');
+  if (!mp4El) return;
+  preferMp4 = mp4El.checked === true;
+  try {
+    await chrome.storage.local.set({ preferMp4 });
+  } catch (e) {
+    console.warn('YouDown: savePreferMp4 failed:', e);
   }
 }
 
@@ -277,8 +307,11 @@ async function handleDownload() {
   // Очищаем предыдущий таймер разблокировки кнопки
   clearTimeout(reenableTimer);
 
-  const format = $('quality').value;
-  const qualityLabel = QUALITY_LABELS[format] || format;
+  const selectedFormat = $('quality').value;
+  const qualityLabel = QUALITY_LABELS[selectedFormat] || selectedFormat;
+  const format = (preferMp4 && MP4_FORMATS[selectedFormat])
+    ? MP4_FORMATS[selectedFormat]
+    : selectedFormat;
 
   // Сохраняем папку перед отправкой
   await saveSettings();
@@ -296,7 +329,7 @@ async function handleDownload() {
 
   const protocolUrl = `ytdlp://download?${params.toString()}`;
 
-  setStatus(`⏳ Отправляю запрос: ${qualityLabel}...`, 'info');
+  setStatus(`⏳ Отправляю запрос: ${qualityLabel}${format !== selectedFormat ? ' в MP4' : ''}...`, 'info');
   $('downloadBtn').disabled = true;
 
   // Отправляем через скрытую ссылку (работает с custom protocol)
@@ -326,9 +359,11 @@ document.addEventListener('DOMContentLoaded', () => {
   const btnEl = $('downloadBtn');
   const dirEl = $('outputDir');
   const qualityEl = $('quality');
+  const mp4El = $('preferMp4');
   if (btnEl) btnEl.addEventListener('click', handleDownload);
   if (dirEl) dirEl.addEventListener('change', saveSettings);
   if (qualityEl) qualityEl.addEventListener('change', saveQuality);
+  if (mp4El) mp4El.addEventListener('change', savePreferMp4);
   init();
 });
 
@@ -336,6 +371,6 @@ document.addEventListener('DOMContentLoaded', () => {
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = {
     populateQualityOptions, getActiveTab, setStatus, loadSettings, saveSettings, saveQuality,
-    isValidQuality, getPlaylistId, getPlaylistName, init, handleDownload,
+    savePreferMp4, isValidQuality, MP4_FORMATS, getPlaylistId, getPlaylistName, init, handleDownload,
   };
 }

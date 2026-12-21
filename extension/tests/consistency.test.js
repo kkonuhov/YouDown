@@ -76,6 +76,26 @@ function extractJsFormats(content) {
   return keys;
 }
 
+/**
+ * Извлечь значения MP4_FORMATS из popup.js
+ * @returns {string[]}
+ */
+function extractJsMp4Formats(content) {
+  const match = content.match(/const MP4_FORMATS\s*=\s*\{([\s\S]*?)\};/);
+  if (!match) throw new Error('MP4_FORMATS not found in popup.js');
+
+  const block = match[1];
+  const formats = [];
+  // MP4_FORMATS: ключ — исходный формат, значение — MP4-вариант;
+  // в whitelist handler.ps1 должны попасть именно значения
+  const re = /:\s*'([^']+)'/g;
+  let m;
+  while ((m = re.exec(block)) !== null) {
+    formats.push(m[1]);
+  }
+  return formats;
+}
+
 // ──────────────────────────────────────────────
 // Тесты
 // ──────────────────────────────────────────────
@@ -145,14 +165,16 @@ describe('Консистентность списка форматов (JS / PS1
 
   const jsContent = readFile('extension/popup.js');
   const jsFormats = extractJsFormats(jsContent);
+  const jsMp4Formats = extractJsMp4Formats(jsContent);
+  const expectedFormats = [...jsFormats, ...jsMp4Formats];
 
-  it('набор форматов в handler.ps1 совпадает с QUALITY_LABELS в popup.js', () => {
-    assert.deepStrictEqual(psFormats, jsFormats);
+  it('набор форматов в handler.ps1 совпадает с QUALITY_LABELS + MP4_FORMATS', () => {
+    assert.deepStrictEqual(psFormats, expectedFormats);
   });
 
   it('количество форматов в PS1 совпадает с JS', () => {
-    assert.strictEqual(psFormats.length, jsFormats.length,
-      'Число форматов в handler.ps1 не совпадает с QUALITY_LABELS в popup.js');
+    assert.strictEqual(psFormats.length, expectedFormats.length,
+      'Число форматов в handler.ps1 не совпадает с QUALITY_LABELS + MP4_FORMATS в popup.js');
     for (const f of psFormats) {
       assert.ok(typeof f === 'string' && f.length > 0, `Формат пустой: ${f}`);
     }
@@ -254,6 +276,13 @@ describe('Формат-валидация PS1 (структурная прове
       defaultAssignments.length >= 2,
       `Должно быть минимум 2 присваивания '${defaultFormat}' ` +
       `(для пустого и невалидного формата), найдено: ${defaultAssignments.length}`
+    );
+  });
+
+  it('PS1: добавляет --merge-output-format mp4 для MP4-форматов', () => {
+    assert.ok(
+      /if\s*\(\$format\s*-match\s*'ext=mp4'\)\s*\{[\s\S]*?'--merge-output-format',\s*'mp4'/.test(psContent),
+      "для форматов с ext=mp4 должен добавляться '--merge-output-format', 'mp4'"
     );
   });
 });
