@@ -108,7 +108,12 @@ $allowedFormats = @(
     'bestvideo[height<=720]+bestaudio/best[height<=720]',
     'bestvideo[height<=480]+bestaudio/best[height<=480]',
     'bestvideo[height<=360]+bestaudio/best[height<=360]',
-    'bestaudio/best'
+    'bestaudio/best',
+    'bestvideo[ext=mp4]+bestaudio[ext=m4a]/best[ext=mp4]',
+    'bestvideo[height<=1080][ext=mp4]+bestaudio[ext=m4a]/best[height<=1080][ext=mp4]',
+    'bestvideo[height<=720][ext=mp4]+bestaudio[ext=m4a]/best[height<=720][ext=mp4]',
+    'bestvideo[height<=480][ext=mp4]+bestaudio[ext=m4a]/best[height<=480][ext=mp4]',
+    'bestvideo[height<=360][ext=mp4]+bestaudio[ext=m4a]/best[height<=360][ext=mp4]'
 )
 
 if ($format -and $format -notin $allowedFormats) {
@@ -133,7 +138,7 @@ if (-not (Test-Path $outputDir)) { New-Item -ItemType Directory $outputDir | Out
 
 Write-Host ""
 Write-Host "============================================"
-Write-Host "  YouDown handler v1.2.6"
+Write-Host "  YouDown handler v1.2.7"
 Write-Host "============================================"
 Write-Host "  Video: $videoUrl"
 Write-Host "  Format: $format"
@@ -210,6 +215,12 @@ if ($playlistMode) {
 } else {
     # По умолчанию — только текущее видео, даже если в URL есть &list=...
     $ytArgs += '--no-playlist'
+}
+
+# Настройка «Сохранять в MP4»: потоки уже MP4-совместимые (H.264 + AAC),
+# явно задаём контейнер, чтобы yt-dlp не выбрал MKV
+if ($format -match 'ext=mp4') {
+    $ytArgs += '--merge-output-format', 'mp4'
 }
 
 if ($ffmpegPath) {

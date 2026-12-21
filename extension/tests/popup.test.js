@@ -57,6 +57,7 @@ function resetMocks() {
     set innerHTML(val) { qualityOptions.length = 0; },
     appendChild(el) { qualityOptions.push(el); },
   };
+  domElements.preferMp4 = { checked: false };
   domElements.playlist = { checked: false };
   domElements.playlistRow = { hidden: false };
   domElements.playlistLabel = { textContent: 'Скачать весь плейлист' };
@@ -272,6 +273,25 @@ describe('popup.js', () => {
       await popup.loadSettings(); // не должно бросить исключение
       assert.ok(true);
     });
+
+    it('восстанавливает включённую настройку MP4 из storage', async () => {
+      chromeStorageGetResult = { preferMp4: true };
+      await popup.loadSettings();
+      assert.strictEqual(domElements.preferMp4.checked, true);
+    });
+
+    it('по умолчанию MP4 выключен', async () => {
+      chromeStorageGetResult = {};
+      await popup.loadSettings();
+      assert.strictEqual(domElements.preferMp4.checked, false);
+    });
+
+    it('не падает когда #preferMp4 отсутствует', async () => {
+      chromeStorageGetResult = { preferMp4: true };
+      delete domElements.preferMp4;
+      await popup.loadSettings(); // не должно бросить исключение
+      assert.ok(true);
+    });
   });
 
   // ──────────────────────────────────────────────
@@ -373,6 +393,36 @@ describe('popup.js', () => {
     it('не падает при ошибке storage.set', async () => {
       global.chrome.storage.local.set = async () => { throw new Error('fail'); };
       await popup.saveQuality(); // не должно бросить исключение
+      assert.ok(true);
+    });
+  });
+
+  // ──────────────────────────────────────────────
+  // savePreferMp4
+  // ──────────────────────────────────────────────
+
+  describe('savePreferMp4', () => {
+    it('сохраняет включённую настройку', async () => {
+      domElements.preferMp4.checked = true;
+      await popup.savePreferMp4();
+      assert.deepStrictEqual(chromeStorageSetArgs, { preferMp4: true });
+    });
+
+    it('сохраняет выключенную настройку', async () => {
+      domElements.preferMp4.checked = false;
+      await popup.savePreferMp4();
+      assert.deepStrictEqual(chromeStorageSetArgs, { preferMp4: false });
+    });
+
+    it('не падает когда #preferMp4 отсутствует', async () => {
+      delete domElements.preferMp4;
+      await popup.savePreferMp4(); // не должно бросить исключение
+      assert.strictEqual(chromeStorageSetArgs, null);
+    });
+
+    it('не падает при ошибке storage.set', async () => {
+      global.chrome.storage.local.set = async () => { throw new Error('fail'); };
+      await popup.savePreferMp4(); // не должно бросить исключение
       assert.ok(true);
     });
   });
@@ -570,6 +620,36 @@ describe('popup.js', () => {
 
       const url = new URL(createdLink.href);
       assert.strictEqual(url.searchParams.has('pl'), false);
+    });
+
+    it('по умолчанию не подставляет MP4-формат', async () => {
+      await popup.init();
+      await popup.handleDownload();
+      assert.strictEqual(
+        new URL(createdLink.href).searchParams.get('f'),
+        'bestvideo+bestaudio/best',
+      );
+    });
+
+    it('подставляет MP4-формат если настройка включена', async () => {
+      chromeStorageGetResult = { preferMp4: true };
+      await popup.init();
+      await popup.handleDownload();
+      assert.strictEqual(
+        new URL(createdLink.href).searchParams.get('f'),
+        popup.MP4_FORMATS['bestvideo+bestaudio/best'],
+      );
+    });
+
+    it('не меняет формат «Только аудио» при включённом MP4', async () => {
+      chromeStorageGetResult = { preferMp4: true };
+      await popup.init();
+      domElements.quality.value = 'bestaudio/best';
+      await popup.handleDownload();
+      assert.strictEqual(
+        new URL(createdLink.href).searchParams.get('f'),
+        'bestaudio/best',
+      );
     });
 
     it('блокирует кнопку и устанавливает таймер разблокировки', async () => {
