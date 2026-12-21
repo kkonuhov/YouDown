@@ -16,6 +16,11 @@ const DEFAULT_DIR = '%USERPROFILE%\\Downloads\\YouDown';
 
 const $ = id => document.getElementById(id);
 
+// Проверка, что значение quality — один из известных форматов (защита от мусора в storage)
+function isValidQuality(value) {
+  return Object.prototype.hasOwnProperty.call(QUALITY_LABELS, value);
+}
+
 let currentTabUrl = '';
 let customDir = '';
 let reenableTimer = null;
@@ -63,14 +68,36 @@ function setStatus(text, type) {
 // Загрузить настройки
 // ──────────────────────────────────────────────
 async function loadSettings() {
+  let result = {};
   try {
-    const result = await chrome.storage.local.get('outputDir');
+    result = await chrome.storage.local.get(['outputDir', 'quality']);
     customDir = result.outputDir || '';
     const el = $('outputDir');
     if (el) el.value = customDir || DEFAULT_DIR;
   } catch (e) {
     const el = $('outputDir');
     if (el) el.value = DEFAULT_DIR;
+  }
+
+  // Восстанавливаем последнее выбранное качество (если оно сохранено и корректно)
+  const select = $('quality');
+  if (select && result && isValidQuality(result.quality)) {
+    select.value = result.quality;
+  }
+}
+
+// ──────────────────────────────────────────────
+// Сохранить выбранное качество
+// ──────────────────────────────────────────────
+async function saveQuality() {
+  const select = $('quality');
+  if (!select) return;
+  const value = select.value;
+  if (!isValidQuality(value)) return;
+  try {
+    await chrome.storage.local.set({ quality: value });
+  } catch (e) {
+    console.warn('YouDown: saveQuality failed:', e);
   }
 }
 
@@ -187,14 +214,17 @@ async function handleDownload() {
 document.addEventListener('DOMContentLoaded', () => {
   const btnEl = $('downloadBtn');
   const dirEl = $('outputDir');
+  const qualityEl = $('quality');
   if (btnEl) btnEl.addEventListener('click', handleDownload);
   if (dirEl) dirEl.addEventListener('change', saveSettings);
+  if (qualityEl) qualityEl.addEventListener('change', saveQuality);
   init();
 });
 
 // CommonJS-экспорт для тестирования в Node.js
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = {
-    populateQualityOptions, getActiveTab, setStatus, loadSettings, saveSettings, init, handleDownload,
+    populateQualityOptions, getActiveTab, setStatus, loadSettings, saveSettings, saveQuality,
+    isValidQuality, init, handleDownload,
   };
 }
