@@ -66,6 +66,32 @@
     select:focus {
       border-color: #ff4444;
     }
+    .playlist-row {
+      margin: -6px 0 14px;
+    }
+    .checkbox-label {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      color: #aaa;
+      margin: -6px 0 14px;
+      cursor: pointer;
+    }
+    .playlist-row .checkbox-label {
+      margin: 0;
+    }
+    .checkbox-label input {
+      flex: none;
+      accent-color: #ff4444;
+      cursor: pointer;
+    }
+    .playlist-label {
+      flex: 1;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
     .btn {
       width: 100%;
       padding: 10px;
@@ -119,6 +145,13 @@
 
   <label for="quality">Качество</label>
   <select id="quality"></select>
+
+  <div class="playlist-row" id="playlistRow" hidden>
+    <label class="checkbox-label" for="playlist">
+      <input type="checkbox" id="playlist" autocomplete="off">
+      <span class="playlist-label" id="playlistLabel">Скачать весь плейлист</span>
+    </label>
+  </div>
 
   <label for="outputDir">Папка для скачивания</label>
   <div style="display:flex; gap:6px; margin-bottom:14px;">

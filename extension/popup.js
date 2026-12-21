@@ -21,6 +21,98 @@ function isValidQuality(value) {
   return Object.prototype.hasOwnProperty.call(QUALITY_LABELS, value);
 }
 
+// Селекторы названия плейлиста на странице YouTube (пробуем по порядку)
+const PLAYLIST_NAME_SELECTORS = [
+  'ytd-playlist-panel-renderer #playlist-name',
+  '.title.ytd-playlist-panel-renderer',
+  'ytd-playlist-header-renderer #text',
+  'ytd-playlist-header-renderer yt-formatted-string',
+  'ytmusic-detail-header-renderer .title',
+  'ytd-playlist-sidebar-renderer #playlist-name',
+  '#playlist-name',
+];
+
+// Плейлист доступен, если в URL видео есть параметр &list=...
+function getPlaylistId(url) {
+  try {
+    return new URL(url).searchParams.get('list') || '';
+  } catch (e) {
+    return '';
+  }
+}
+
+// Название плейлиста читаем со страницы (разрешение activeTab + scripting).
+// Основной источник — данные YouTube ytInitialData: они есть даже если панель плейлиста свёрнута.
+async function getPlaylistName(tabId, playlistId) {
+  if (typeof chrome === 'undefined' || !chrome.scripting?.executeScript || !tabId) {
+    console.warn('YouDown: chrome.scripting недоступен — нажми ↻ Перезагрузить на странице расширений');
+    return '';
+  }
+  try {
+    const injected = await chrome.scripting.executeScript({
+      target: { tabId },
+      world: 'MAIN',
+      func: (listId, selectors) => {
+        let name = '';
+        let source = '';
+
+        // 1) Внутренние данные страницы — самый надёжный источник
+        const data = window.ytInitialData;
+        if (data) {
+          let visited = 0;
+          const visit = (obj, depth) => {
+            if (!obj || typeof obj !== 'object' || depth > 12 || visited > 20000 || name) return;
+            visited++;
+            const panel = obj.playlistPanelRenderer;
+            if (panel && panel.title) {
+              const title = panel.title;
+              name = title.runs ? title.runs.map(r => r.text).join('') : (title.simpleText || '');
+              if (name) source = 'ytInitialData';
+            }
+            for (const key of Object.keys(obj)) {
+              const val = obj[key];
+              if (val && typeof val === 'object') visit(val, depth + 1);
+            }
+          };
+          visit(data, 0);
+        }
+
+        // 2) Разметка: обычный YouTube и YouTube Music
+        if (!name) {
+          for (const selector of selectors) {
+            const el = document.querySelector(selector);
+            const text = el && el.textContent && el.textContent.trim();
+            if (text) { name = text; source = selector; break; }
+          }
+        }
+
+        // 3) Чип под видео со ссылкой на этот плейлист
+        if (!name && listId) {
+          for (const link of document.querySelectorAll('a[href*="list="]')) {
+            if (!(link.getAttribute('href') || '').includes('list=' + listId)) continue;
+            const text = (link.textContent || '').trim();
+            if (text && text.length <= 200 && !/^https?:/.test(text)) {
+              name = text;
+              source = 'chip';
+              break;
+            }
+          }
+        }
+        return { name, source, hasInitialData: !!data };
+      },
+      args: [playlistId, PLAYLIST_NAME_SELECTORS],
+    });
+    const result = injected?.[0]?.result;
+    if (!result?.name) {
+      console.warn('YouDown: название плейлиста не найдено:', result);
+    }
+    return result?.name || '';
+  } catch (e) {
+    console.warn('YouDown: не удалось прочитать название плейлиста:', e);
+    return '';
+  }
+}
+
 let currentTabUrl = '';
 let customDir = '';
 let reenableTimer = null;
@@ -153,6 +245,19 @@ async function init() {
   const title = (tab.title || 'YouTube видео').replace(/\s*-\s*YouTube\s*$/, '');
   titleEl.textContent = title;
 
+  // Блок плейлиста показываем только если он реально есть в URL
+  const playlistId = getPlaylistId(currentTabUrl);
+  const playlistCheckbox = $('playlist');
+  if (playlistCheckbox) playlistCheckbox.checked = false; // не наследуем состояние прошлого окошка
+  const playlistRow = $('playlistRow');
+  const labelEl = $('playlistLabel');
+  if (labelEl) labelEl.textContent = 'Скачать весь плейлист';
+  if (playlistRow) playlistRow.hidden = !playlistId;
+  if (playlistId) {
+    const name = await getPlaylistName(tab.id, playlistId);
+    if (labelEl && name) labelEl.textContent = `Скачать весь плейлист "${name}"`;
+  }
+
   // Загружаем настройки
   await loadSettings();
 
@@ -182,6 +287,12 @@ async function handleDownload() {
   const params = new URLSearchParams({ url: currentTabUrl, f: format });
   const dir = customDir || DEFAULT_DIR;
   params.append('dir', dir);
+
+  // По умолчанию качаем только текущее видео, даже если в URL есть &list=...
+  // Галочка «Скачать весь плейлист» явно включает закачку всего плейлиста
+  if ($('playlist')?.checked === true && getPlaylistId(currentTabUrl)) {
+    params.append('pl', '1');
+  }
 
   const protocolUrl = `ytdlp://download?${params.toString()}`;
 
@@ -225,6 +336,6 @@ document.addEventListener('DOMContentLoaded', () => {
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = {
     populateQualityOptions, getActiveTab, setStatus, loadSettings, saveSettings, saveQuality,
-    isValidQuality, init, handleDownload,
+    isValidQuality, getPlaylistId, getPlaylistName, init, handleDownload,
   };
 }
