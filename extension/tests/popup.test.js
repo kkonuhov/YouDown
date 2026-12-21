@@ -652,6 +652,12 @@ describe('popup.js', () => {
       );
     });
 
+    it('подсказывает проверить установку, если окно загрузки не открылось', async () => {
+      await popup.init();
+      await popup.handleDownload();
+      assert.ok(domElements.status.textContent.includes('проверь установку'));
+    });
+
     it('блокирует кнопку и устанавливает таймер разблокировки', async () => {
       await popup.init();
       await popup.handleDownload();
